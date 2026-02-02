@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Phone Screen Share</title>
+  <title>Screen Share</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <!-- PeerJS -->
@@ -10,23 +10,23 @@
 
   <style>
     body {
+      background: #111;
+      color: #fff;
       font-family: Arial, sans-serif;
       text-align: center;
       padding: 20px;
-      background: #111;
-      color: #fff;
     }
     video {
       width: 100%;
       max-width: 700px;
       margin-top: 20px;
-      border: 2px solid #444;
       border-radius: 10px;
+      border: 2px solid #444;
     }
-    input, button {
+    button, input {
       padding: 10px;
-      margin: 6px;
       font-size: 16px;
+      margin: 6px;
       border-radius: 6px;
       border: none;
     }
@@ -37,16 +37,16 @@
 </head>
 <body>
 
-  <h2>📱➡️💻 Phone Screen Share</h2>
+  <h2>📱➡️💻 Screen Share</h2>
 
   <p>Your Peer ID:</p>
-  <h3 id="peer-id">Connecting...</h3>
+  <h3 id="peerId">Connecting...</h3>
 
-  <button onclick="startSharing()">📤 Share My Screen (Phone)</button>
+  <button onclick="startShare()">📤 Share My Screen</button>
 
   <hr>
 
-  <input id="targetId" placeholder="Enter OTHER device Peer ID">
+  <input id="remoteId" placeholder="Enter other Peer ID">
   <button onclick="connect()">👀 View Screen</button>
 
   <video id="video" autoplay playsinline></video>
@@ -55,49 +55,46 @@
   const peer = new Peer();
   let screenStream = null;
 
-  peer.on('open', id => {
-    document.getElementById('peer-id').innerText = id;
+  peer.on("open", id => {
+    document.getElementById("peerId").innerText = id;
   });
 
-  // PHONE: Start screen capture
-  async function startSharing() {
+  // ALWAYS listen for incoming calls
+  peer.on("call", call => {
+    call.answer();
+    call.on("stream", stream => {
+      const video = document.getElementById("video");
+      video.srcObject = stream;
+      video.play();
+    });
+  });
+
+  async function startShare() {
     try {
       screenStream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
+        video: { frameRate: 30 },
         audio: false
       });
 
-      alert("Screen captured. Now enter the viewer's Peer ID and press View Screen.");
+      alert("Screen sharing started!");
 
     } catch (err) {
-      alert("Screen share failed: " + err);
+      alert("Screen share failed: " + err.message);
     }
   }
 
-  // BOTH DEVICES: connect
   function connect() {
-    const targetId = document.getElementById('targetId').value;
-
-    if (!targetId) {
+    const remoteId = document.getElementById("remoteId").value;
+    if (!remoteId) {
       alert("Enter a Peer ID");
       return;
     }
-
-    // Viewer answers call
-    peer.on('call', call => {
-      call.answer();
-
-      call.on('stream', stream => {
-        const video = document.getElementById('video');
-        video.srcObject = stream;
-        video.play();
-      });
-    });
-
-    // If this device has screen stream, it will SEND it
-    if (screenStream) {
-      peer.call(targetId, screenStream);
+    if (!screenStream) {
+      alert("Start screen sharing first!");
+      return;
     }
+
+    peer.call(remoteId, screenStream);
   }
 </script>
 
