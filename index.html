@@ -1,104 +1,75 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Screen Share</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <!-- PeerJS -->
-  <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-
-  <style>
-    body {
-      background: #111;
-      color: #fff;
-      font-family: Arial, sans-serif;
-      text-align: center;
-      padding: 20px;
-    }
-    video {
-      width: 100%;
-      max-width: 800px;
-      margin-top: 20px;
-      border-radius: 10px;
-      border: 2px solid #444;
-      background: #000;
-    }
-    button, input {
-      padding: 10px;
-      font-size: 16px;
-      margin: 6px;
-      border-radius: 6px;
-      border: none;
-    }
-    button {
-      cursor: pointer;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mobile Screen/Camera Share</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        body { font-family: sans-serif; background: #121212; color: white; text-align: center; padding: 20px; }
+        video { width: 90%; max-width: 600px; border: 2px solid #333; margin-top: 20px; border-radius: 8px; }
+        button { padding: 15px 25px; font-size: 16px; cursor: pointer; background: #007bff; color: white; border: none; border-radius: 5px; margin: 10px; }
+        #peer-id-display { font-weight: bold; color: #00ffcc; margin: 15px 0; }
+        input { padding: 10px; border-radius: 5px; border: none; width: 80%; max-width: 300px; }
+    </style>
 </head>
 <body>
 
-  <h2>📱➡️💻 Screen Share</h2>
+    <h1>📱 Screen/Camera Share</h1>
+    <div id="peer-id-display">Your ID: <span id="my-id">...connecting...</span></div>
 
-  <p>Your Peer ID:</p>
-  <h3 id="peerId">Connecting...</h3>
+    <div id="controls">
+        <input type="text" id="remote-id" placeholder="Enter Laptop ID to share to">
+        <br>
+        <button onclick="startSharing()">Start Sharing</button>
+    </div>
 
-  <button onclick="startShare()">📤 Start Sharing My Screen</button>
+    <video id="local-video" autoplay playsinline muted></video>
 
-  <hr>
+    <script>
+        const peer = new Peer();
+        let localStream;
 
-  <input id="remoteId" placeholder="Enter Sharer Peer ID">
-  <button onclick="viewScreen()">👀 View Screen</button>
+        // Display your ID so you can copy it to the laptop
+        peer.on('open', (id) => {
+            document.getElementById('my-id').innerText = id;
+        });
 
-  <video id="video" autoplay playsinline controls></video>
+        // Listen for incoming calls (for the laptop side)
+        peer.on('call', (call) => {
+            call.answer(); // Answer without sending a stream
+            call.on('stream', (remoteStream) => {
+                const video = document.getElementById('local-video');
+                video.srcObject = remoteStream;
+            });
+        });
 
-<script>
-  const peer = new Peer();
-  let screenStream = null;
+        async function startSharing() {
+            const remotePeerId = document.getElementById('remote-id').value;
+            if (!remotePeerId) return alert("Please enter the Laptop's ID");
 
-  peer.on("open", id => {
-    document.getElementById("peerId").innerText = id;
-  });
+            try {
+                // TRY SCREEN SHARE (Desktop only)
+                if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
+                    localStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+                } 
+                // FALLBACK TO CAMERA (Mobile)
+                else {
+                    alert("Screen share not supported on this device. Using camera instead.");
+                    localStream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { facingMode: "environment" }, 
+                        audio: false 
+                    });
+                }
 
-  // Sharer answers incoming calls WITH the screen stream
-  peer.on("call", call => {
-    if (!screenStream) {
-      alert("No screen is being shared yet.");
-      return;
-    }
-    call.answer(screenStream);
-  });
+                document.getElementById('local-video').srcObject = localStream;
+                peer.call(remotePeerId, localStream);
 
-  async function startShare() {
-    try {
-      screenStream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: 30 },
-        audio: false
-      });
-
-      alert("Screen sharing started! Others can now connect.");
-
-    } catch (err) {
-      alert("Screen share failed: " + err.message);
-    }
-  }
-
-  function viewScreen() {
-    const remoteId = document.getElementById("remoteId").value;
-    if (!remoteId) {
-      alert("Enter a Peer ID");
-      return;
-    }
-
-    const call = peer.call(remoteId, null);
-
-    call.on("stream", stream => {
-      const video = document.getElementById("video");
-      video.srcObject = stream;
-      video.play();
-    });
-  }
-</script>
-
+            } catch (err) {
+                console.error("Error accessing media:", err);
+                alert("Failed to start sharing: " + err.message);
+            }
+        }
+    </script>
 </body>
 </html>
