@@ -18,10 +18,11 @@
     }
     video {
       width: 100%;
-      max-width: 700px;
+      max-width: 800px;
       margin-top: 20px;
       border-radius: 10px;
       border: 2px solid #444;
+      background: #000;
     }
     button, input {
       padding: 10px;
@@ -42,14 +43,14 @@
   <p>Your Peer ID:</p>
   <h3 id="peerId">Connecting...</h3>
 
-  <button onclick="startShare()">📤 Share My Screen</button>
+  <button onclick="startShare()">📤 Start Sharing My Screen</button>
 
   <hr>
 
-  <input id="remoteId" placeholder="Enter other Peer ID">
-  <button onclick="connect()">👀 View Screen</button>
+  <input id="remoteId" placeholder="Enter Sharer Peer ID">
+  <button onclick="viewScreen()">👀 View Screen</button>
 
-  <video id="video" autoplay playsinline></video>
+  <video id="video" autoplay playsinline controls></video>
 
 <script>
   const peer = new Peer();
@@ -59,14 +60,13 @@
     document.getElementById("peerId").innerText = id;
   });
 
-  // ALWAYS listen for incoming calls
+  // Sharer answers incoming calls WITH the screen stream
   peer.on("call", call => {
-    call.answer();
-    call.on("stream", stream => {
-      const video = document.getElementById("video");
-      video.srcObject = stream;
-      video.play();
-    });
+    if (!screenStream) {
+      alert("No screen is being shared yet.");
+      return;
+    }
+    call.answer(screenStream);
   });
 
   async function startShare() {
@@ -76,25 +76,27 @@
         audio: false
       });
 
-      alert("Screen sharing started!");
+      alert("Screen sharing started! Others can now connect.");
 
     } catch (err) {
       alert("Screen share failed: " + err.message);
     }
   }
 
-  function connect() {
+  function viewScreen() {
     const remoteId = document.getElementById("remoteId").value;
     if (!remoteId) {
       alert("Enter a Peer ID");
       return;
     }
-    if (!screenStream) {
-      alert("Start screen sharing first!");
-      return;
-    }
 
-    peer.call(remoteId, screenStream);
+    const call = peer.call(remoteId, null);
+
+    call.on("stream", stream => {
+      const video = document.getElementById("video");
+      video.srcObject = stream;
+      video.play();
+    });
   }
 </script>
 
